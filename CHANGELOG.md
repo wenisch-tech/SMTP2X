@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.6.1 - 2026-12-03
+
+### [0.6.1](https://github.com/wenisch-tech/SMTP2X/compare/v0.6.0...v0.6.1) (2026-12-03)
+
+
+### Documentation
+
+* added additional labels to docker container ([796fe89](https://github.com/wenisch-tech/SMTP2X/commit/796fe89a5f8af5a96f5f55a876f1edfbf99fe6f3))
+
+
+
+Docker image: `ghcr.io/wenisch-tech/smtp2x:0.6.1`
+
+
 ## v0.6.0 - 2026-12-03
 
 ## [0.6.0](https://github.com/wenisch-tech/SMTP2X/compare/v0.5.8...v0.6.0) (2026-12-03)
