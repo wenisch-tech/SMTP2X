@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,6 +34,28 @@ final class AttachmentMarkdown {
       result = result.stripTrailing() + "\n\n### Attachments\n\n" + String.join("\n\n", appendix);
     }
     return result.strip();
+  }
+
+  /**
+   * Renders a body whose uploaded attachments are shown by the destination next to the message
+   * instead of being linked from it. The others are noted as not transferred.
+   */
+  static String renderWithFiles(String body, List<InboundAttachment> attachments,
+      Set<UUID> uploaded) {
+    String result = body == null ? "" : body;
+    List<InboundAttachment> missing = new ArrayList<>();
+    for (InboundAttachment attachment : attachments) {
+      if (!uploaded.contains(attachment.getId())) {
+        missing.add(attachment);
+        continue;
+      }
+      String contentId = normalizeContentId(attachment.getContentId());
+      if (!contentId.isBlank()) {
+        result = replaceCidReference(result, contentId,
+            "*See attached file “" + attachment.getFilename() + "”.*");
+      }
+    }
+    return render(result, missing, Map.of());
   }
 
   static String normalizeContentId(String value) {

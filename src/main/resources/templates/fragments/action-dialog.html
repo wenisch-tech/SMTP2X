@@ -40,6 +40,7 @@
             <option value="GITHUB_ISSUE">GitHub issue</option>
             <option value="FORGEJO_ISSUE">Forgejo issue</option>
             <option value="MATTERMOST_MESSAGE">Mattermost message</option>
+            <option value="MATTERMOST_DIRECT_MESSAGE">Mattermost direct message</option>
             <option value="WEBHOOK">Webhook</option>
           </select></label
         >
@@ -247,6 +248,51 @@ _From: {{from}}_</textarea></label
             >Icon URL <span class="optional">optional override</span
             ><input name="mattermostIconUrl" type="url"
           /></label>
+        </fieldset>
+        <fieldset data-action-fields="MATTERMOST_DIRECT_MESSAGE" hidden disabled>
+          <label
+            >Mattermost server URL<input
+              name="mattermostDmBaseUrl"
+              type="url"
+              required
+              placeholder="https://mattermost.example.com" /></label
+          ><label
+            >Mattermost bot access token<input
+              name="mattermostDmAccessToken"
+              type="password"
+              required
+              autocomplete="new-password" /></label
+          ><label
+            >Direct message template<textarea
+              name="mattermostDmTextTemplate"
+              rows="5"
+              required
+            >
+### {{subject}}
+
+{{body}}
+
+_From: {{from}}_</textarea></label
+          ><label
+            >User mappings <span class="optional">JSON object</span
+            ><textarea
+              name="mattermostDmMappings"
+              rows="3"
+              placeholder='{"ops@example.com": ["@alice", "bob@example.com"]}'
+            >{}</textarea></label
+          ><label class="check"
+            ><input
+              type="checkbox"
+              name="mattermostDmUploadAttachments"
+              checked
+            />
+            Upload attachments</label
+          >
+          <p class="muted small">
+            Sends a private message to each email recipient, found by email
+            address. Map an address to send to other users instead. Nothing is
+            sent unless every user is found.
+          </p>
         </fieldset>
         <fieldset
           id="webhook-fields"

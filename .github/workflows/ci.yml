@@ -155,7 +155,7 @@ jobs:
             BUILD_REVISION=${{ github.sha }}
       - name: Set up Trivy
         if: github.event_name == 'pull_request'
-        uses: aquasecurity/setup-trivy@v0.2.6
+        uses: aquasecurity/setup-trivy@v0.3.1
       - name: Scan image with Trivy
         if: github.event_name == 'pull_request'
         run: |
@@ -192,7 +192,7 @@ jobs:
           push-to-registry: true
       - name: Install Cosign
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Sign published image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

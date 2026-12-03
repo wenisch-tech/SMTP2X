@@ -1,0 +1,5 @@
+index/
+sessions/
+checkpoints/
+audit/
+state.json

@@ -45,7 +45,7 @@ public class DashboardController {
       var c=json.readTree(a.getConfigurationJson());
       if(a.getType()==ActionType.MATTERMOST_MESSAGE) return "Mattermost incoming webhook";
       String urlField=switch(a.getType()){
-        case GITLAB_ISSUE,GITHUB_ISSUE,FORGEJO_ISSUE -> "baseUrl";
+        case GITLAB_ISSUE,GITHUB_ISSUE,FORGEJO_ISSUE,MATTERMOST_DIRECT_MESSAGE -> "baseUrl";
         case WEBHOOK -> "url";
         case MATTERMOST_MESSAGE -> throw new IllegalStateException();
       };

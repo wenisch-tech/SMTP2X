@@ -143,11 +143,40 @@ public class ActionConfigurationService {
         require(config, "webhookUrl", "Mattermost");
         httpUrl(config, "webhookUrl", "Mattermost");
       }
+      case MATTERMOST_DIRECT_MESSAGE -> {
+        require(config, "baseUrl", "Mattermost");
+        require(config, "accessToken", "Mattermost");
+        httpUrl(config, "baseUrl", "Mattermost");
+        userMappings(config);
+      }
       case WEBHOOK -> {
         require(config, "url", "Webhook");
         httpUrl(config, "url", "Webhook");
       }
     }
+  }
+
+  private void userMappings(JsonNode config) {
+    JsonNode mappings = config.path("userMappings");
+    if (mappings.isMissingNode() || mappings.isNull()) return;
+    if (!mappings.isObject())
+      throw new IllegalArgumentException("Mattermost user mappings must be a JSON object");
+    mappings.forEach(targets -> {
+      if (targets.isArray() ? targets.isEmpty() : !isTarget(targets))
+        throw invalidMapping();
+      if (targets.isArray()) targets.forEach(target -> {
+        if (!isTarget(target)) throw invalidMapping();
+      });
+    });
+  }
+
+  private boolean isTarget(JsonNode value) {
+    return value.isTextual() && !value.asText().isBlank();
+  }
+
+  private IllegalArgumentException invalidMapping() {
+    return new IllegalArgumentException(
+        "Each Mattermost user mapping needs an email or @username, or a list of them");
   }
 
   private void require(JsonNode config, String field, String integration) {

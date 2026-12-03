@@ -18,6 +18,7 @@ The GitLab integration also supports recipient-based assignment: actions can ass
 - **SMTP gateway** — accepts SMTP transactions, including multiple `RCPT TO` recipients, parses MIME text/HTML messages and attachments, and never relays mail.
 - **Issue trackers** — creates templated issues in GitLab, GitHub, and Forgejo, using the email body as Markdown description and preserving inline images where the forge API supports uploads.
 - **Mattermost messages** — posts templated Markdown messages through an incoming webhook, with optional channel, username, and icon overrides.
+- **Mattermost direct messages** — sends private messages from a bot account to the users matching the email recipients, with optional address mappings and attachment upload.
 - **Recipient-based assignees** — combines SMTP recipients with default assignee emails or usernames; resolves project members with normal-user APIs; deduplicates GitLab user IDs; creates the issue unassigned if none resolve.
 - **Webhooks** — delivers the body plus attachment MIME metadata and base64 content as JSON, with configurable headers and bearer authentication.
 - **Visual routing workspace** — explore SMTP → rules → actions on an interactive dashboard, select actions by name, and create actions directly inside a rule draft.
@@ -173,6 +174,27 @@ Generic webhooks receive an `application/json` payload with `version: "2"`. Its 
 Create an incoming webhook in Mattermost, then choose **Mattermost message** in SMTP2X and paste the generated URL. The full URL contains the webhook credential and is encrypted before storage; SMTP2X never places it in delivery links or dashboard responses.
 
 The message template supports Mattermost Markdown and `{{subject}}`, `{{body}}`, `{{from}}`, and `{{recipients}}`. Channel, username, and icon URL overrides are optional and require the corresponding override settings to be enabled by the Mattermost administrator. See [Mattermost incoming webhooks](https://developers.mattermost.com/integrate/webhooks/incoming/) for server setup.
+
+## Configure Mattermost direct messages
+
+Choose **Mattermost direct message** to send each email as a private message from a bot account. Create the bot in Mattermost (**Integrations → Bot Accounts**), then enter the server URL and the bot's access token. The token is encrypted before storage. See [Mattermost bot accounts](https://developers.mattermost.com/integrate/reference/bot-accounts/).
+
+Each SMTP envelope recipient is matched to the Mattermost user with the same email address. **User mappings** replace an address with one or more users, given as email addresses or `@username`:
+
+```json
+{
+  "ops@example.com": ["@alice", "bob@example.com"],
+  "carol@internal.example": "@carol"
+}
+```
+
+- Looking users up by email requires **Show email address** to be enabled on the server, or a bot with permission to see addresses. `@username` mappings work without it.
+- Every user must be found, otherwise nothing is sent and the delivery fails. Shared addresses such as `alerts@` therefore need a mapping.
+- A delivery keeps the configuration it had when the mail arrived. After fixing a mapping, retrying an old delivery still uses the old one.
+- If posting fails after some users already received the message, SMTP2X does not retry automatically, to avoid duplicates. A manual retry sends to everyone again.
+- Attachments are uploaded unless disabled. A message holds at most 10 files and 16383 characters; anything beyond that is left out and reported as a warning.
+
+The message template supports the same Markdown and placeholders as the webhook-based Mattermost action.
 
 ## SMTP configuration
 

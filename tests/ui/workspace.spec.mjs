@@ -467,7 +467,26 @@ test("GitHub, Forgejo, and Mattermost actions can be configured", async ({
     "Browser Mattermost",
   );
 
+  await open("MATTERMOST_DIRECT_MESSAGE", "Browser Mattermost private");
+  await page
+    .getByLabel("Mattermost server URL")
+    .fill("https://mattermost.example.com");
+  await page.getByLabel("Mattermost bot access token").fill("bot-secret");
+  await page.getByLabel("User mappings").fill('{"ops@example.com": "@alice"}');
+  await create();
+  await expect(page.locator("#action-list")).toContainText(
+    "Browser Mattermost private",
+  );
+
   const actions = await page.evaluate(() => window.smtp2x.api("/actions"));
+  const direct = actions.find(
+    (action) => action.name === "Browser Mattermost private",
+  );
+  expect(direct.configuration.accessToken).toBe("");
+  expect(direct.configuration.accessTokenConfigured).toBe(true);
+  expect(direct.configuration.userMappings).toEqual({
+    "ops@example.com": "@alice",
+  });
   const github = actions.find(
     (action) => action.name === "Browser GitHub issues",
   );

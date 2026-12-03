@@ -97,6 +97,29 @@ class WorkspaceIntegrationTest {
       .andReturn().getResponse().getContentAsString();
     assertThat(dashboard).doesNotContain("super-secret-token","webhookUrl","enc:");
   }
+  @Test void mattermostDirectMessageTokenIsRedactedAndMappingsValidated() throws Exception {
+    var configuration=json.createObjectNode();
+    configuration.put("baseUrl","https://mattermost.example.com");
+    configuration.put("accessToken","bot-secret");
+    configuration.putObject("userMappings").put("ops@example.com",42);
+    var request=json.createObjectNode();
+    request.put("name","Mattermost private");request.put("type","MATTERMOST_DIRECT_MESSAGE");request.put("enabled",true);
+    request.set("configuration",configuration);
+    mvc.perform(post("/api/v1/actions").with(user(admin).roles("ADMIN")).with(csrf())
+        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)))
+      .andExpect(status().isBadRequest());
+    configuration.putObject("userMappings").putArray("ops@example.com").add("@alice");
+    mvc.perform(post("/api/v1/actions").with(user(admin).roles("ADMIN")).with(csrf())
+        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(request)))
+      .andExpect(status().isCreated())
+      .andExpect(jsonPath("$.configuration.accessToken").value(""))
+      .andExpect(jsonPath("$.configuration.accessTokenConfigured").value(true));
+    assertThat(actions.findAll().getFirst().getConfigurationJson())
+      .contains("enc:").doesNotContain("bot-secret");
+    mvc.perform(get("/api/v1/dashboard").with(user(viewer).roles("VIEWER")))
+      .andExpect(status().isOk())
+      .andExpect(jsonPath("$.actions[0].destination").value("mattermost.example.com"));
+  }
   @Test void actionUpdatesPreserveRedactedSecretsUntilTheyAreReplaced() throws Exception {
     var configuration=json.createObjectNode();
     configuration.put("baseUrl","https://api.github.com");

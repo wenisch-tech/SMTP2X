@@ -3,6 +3,6 @@ node_modules/
 .env
 data/
 
-
+-ada/*
 playwright-report/
 test-results/

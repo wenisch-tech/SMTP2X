@@ -15,6 +15,7 @@ const TYPE_NAMES = {
   GITHUB_ISSUE: "GitHub issue",
   FORGEJO_ISSUE: "Forgejo issue",
   MATTERMOST_MESSAGE: "Mattermost message",
+  MATTERMOST_DIRECT_MESSAGE: "Mattermost direct message",
   WEBHOOK: "Webhook",
 };
 const typeName = (type) => TYPE_NAMES[type] || type;
@@ -25,6 +26,7 @@ const TYPE_ICONS = {
   GITHUB_ISSUE: "github",
   FORGEJO_ISSUE: "forgejo",
   MATTERMOST_MESSAGE: "mattermost",
+  MATTERMOST_DIRECT_MESSAGE: "mattermost",
   WEBHOOK: "webhook",
 };
 const icon = (type) => svgIcon(TYPE_ICONS[type] || "action");
@@ -84,10 +86,13 @@ function destination(action) {
     return "Mattermost incoming webhook";
   try {
     const c = action.configuration;
-    const issue = ["GITLAB_ISSUE", "GITHUB_ISSUE", "FORGEJO_ISSUE"].includes(
-      action.type,
-    );
-    const url = new URL(issue ? c.baseUrl : c.url);
+    const server = [
+      "GITLAB_ISSUE",
+      "GITHUB_ISSUE",
+      "FORGEJO_ISSUE",
+      "MATTERMOST_DIRECT_MESSAGE",
+    ].includes(action.type);
+    const url = new URL(server ? c.baseUrl : c.url);
     const target =
       action.type === "GITLAB_ISSUE"
         ? c.project
@@ -131,6 +136,7 @@ function actionDialog(onSaved) {
     ["githubAccessToken", "accessTokenConfigured", true],
     ["forgejoAccessToken", "accessTokenConfigured", true],
     ["mattermostWebhookUrl", "webhookUrlConfigured", true],
+    ["mattermostDmAccessToken", "accessTokenConfigured", true],
     ["bearerToken", "bearerTokenConfigured", false],
   ];
   secretFields.forEach(([name]) => {
@@ -212,6 +218,18 @@ function actionDialog(onSaved) {
         set("mattermostUsername", c.username);
         set("mattermostIconUrl", c.iconUrl);
         break;
+      case "MATTERMOST_DIRECT_MESSAGE":
+        set("mattermostDmBaseUrl", c.baseUrl);
+        set("mattermostDmTextTemplate", c.textTemplate);
+        field("mattermostDmUploadAttachments").checked =
+          c.uploadAttachments !== false;
+        if (c.userMappings !== undefined)
+          field("mattermostDmMappings").value = JSON.stringify(
+            c.userMappings,
+            null,
+            2,
+          );
+        break;
       default:
         set("url", c.url);
     }
@@ -279,6 +297,15 @@ function actionDialog(onSaved) {
           channel: field("mattermostChannel").value,
           username: field("mattermostUsername").value,
           iconUrl: field("mattermostIconUrl").value,
+        };
+      case "MATTERMOST_DIRECT_MESSAGE":
+        return {
+          ...common,
+          baseUrl: field("mattermostDmBaseUrl").value,
+          accessToken: field("mattermostDmAccessToken").value,
+          textTemplate: field("mattermostDmTextTemplate").value,
+          userMappings: JSON.parse(field("mattermostDmMappings").value || "{}"),
+          uploadAttachments: field("mattermostDmUploadAttachments").checked,
         };
       default:
         return {
