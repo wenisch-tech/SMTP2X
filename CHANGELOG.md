@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.6.0 - 2026-12-03
+
+## [0.6.0](https://github.com/wenisch-tech/SMTP2X/compare/v0.5.8...v0.6.0) (2026-12-03)
+
+
+### Features
+
+* added support for sending direct messages via smtp2x ([467b9f8](https://github.com/wenisch-tech/SMTP2X/commit/467b9f8a06115f3863b711a2eeb47b8c6781ad2a))
+
+
+
+Docker image: `ghcr.io/wenisch-tech/smtp2x:0.6.0`
+
+
 ## v0.5.8 - 2026-11-23
 
 ### [0.5.8](https://github.com/wenisch-tech/SMTP2X/compare/v0.5.7...v0.5.8) (2026-11-23)
