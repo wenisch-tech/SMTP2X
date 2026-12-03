@@ -113,6 +113,7 @@ jobs:
       pull-requests: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
     steps:
@@ -137,24 +138,103 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: build
-        name: Build and publish container image
+      - name: Resolve base image digest
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect cgr.dev/chainguard/jre:latest --format '{{.Manifest.Digest}}')"
+          [[ "$digest" == sha256:* ]] || { echo "Could not resolve the base image digest" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=cgr.dev/chainguard/jre:latest@$digest" >> "$GITHUB_OUTPUT"
+      # One list for the labels and the index annotations. It overrides what metadata-action would
+      # derive from the repository settings. Keep it in step with the LABEL block in the Dockerfile.
+      - name: Image metadata values
+        id: values
+        shell: bash
+        run: |
+          {
+            echo 'list<<METADATA'
+            echo 'org.opencontainers.image.title=SMTP2X'
+            echo 'org.opencontainers.image.description=Self-hosted SMTP gateway that turns notification emails into GitLab, GitHub or Forgejo issues, Mattermost messages and webhooks.'
+            echo 'org.opencontainers.image.url=https://github.com/wenisch-tech/SMTP2X'
+            echo 'org.opencontainers.image.documentation=https://github.com/wenisch-tech/SMTP2X#readme'
+            echo 'org.opencontainers.image.source=https://github.com/wenisch-tech/SMTP2X'
+            echo 'org.opencontainers.image.authors=Jean-Fabian Wenisch (https://wenisch.tech)'
+            echo 'org.opencontainers.image.vendor=wenisch.tech'
+            echo 'org.opencontainers.image.licenses=AGPL-3.0-only'
+            echo 'org.opencontainers.image.version=${{ needs.versioning.outputs.version }}'
+            echo 'org.opencontainers.image.revision=${{ github.sha }}'
+            echo 'org.opencontainers.image.created=${{ steps.build_meta.outputs.date }}'
+            echo 'org.opencontainers.image.base.name=cgr.dev/chainguard/jre:latest'
+            echo 'org.opencontainers.image.base.digest=${{ steps.base.outputs.digest }}'
+            echo 'tech.wenisch.image.verify=https://github.com/wenisch-tech/SMTP2X#releases-and-verification'
+            echo 'METADATA'
+          } >> "$GITHUB_OUTPUT"
+      - name: Docker metadata (tags, labels, annotations)
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          # The pushed image is an index; registries read its description from the index annotations.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ needs.versioning.outputs.image }}
+          tags: |
+            type=raw,value=${{ needs.versioning.outputs.version }}
+            type=raw,value=latest
+          labels: ${{ steps.values.outputs.list }}
+          annotations: ${{ steps.values.outputs.list }}
+      - name: Build container image (local)
         uses: docker/build-push-action@v7
         with:
           # Path context is intentional: it includes target/smtp2x-*.jar built above.
           context: .
           file: ./Dockerfile
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          load: ${{ github.event_name == 'pull_request' }}
-          tags: |
-            ${{ needs.versioning.outputs.image }}:${{ needs.versioning.outputs.version }}
-            ${{ needs.versioning.outputs.image }}:latest
+          load: true
+          tags: ${{ needs.versioning.outputs.image }}:${{ needs.versioning.outputs.version }}
+          labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BUILD_DATE=${{ steps.build_meta.outputs.date }}
             BUILD_VERSION=${{ needs.versioning.outputs.version }}
             BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}
+      - name: Check image metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          labels="$(docker image inspect '${{ needs.versioning.outputs.image }}:${{ needs.versioning.outputs.version }}' --format '{{json .Config.Labels}}')"
+          missing=0
+          for key in title description url documentation source authors vendor licenses version revision created base.name base.digest; do
+            if [ -z "$(jq -r --arg k "org.opencontainers.image.$key" '.[$k] // ""' <<<"$labels")" ]; then
+              echo "::error::Image label org.opencontainers.image.$key is missing or empty"
+              missing=1
+            fi
+          done
+          licence="$(jq -r '."org.opencontainers.image.licenses" // ""' <<<"$labels")"
+          if [ "$licence" != "AGPL-3.0-only" ]; then
+            echo "::error::Unexpected licence label: $licence"
+            missing=1
+          fi
+          exit "$missing"
+      - id: build
+        name: Publish container image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            BUILD_DATE=${{ steps.build_meta.outputs.date }}
+            BUILD_VERSION=${{ needs.versioning.outputs.version }}
+            BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}
       - name: Set up Trivy
-        if: github.event_name == 'pull_request'
         uses: aquasecurity/setup-trivy@v0.3.1
       - name: Scan image with Trivy
         if: github.event_name == 'pull_request'
@@ -199,6 +279,48 @@ jobs:
           IMAGE: ${{ needs.versioning.outputs.image }}
           DIGEST: ${{ steps.build.outputs.digest }}
         run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      # Read from the registry, so the SBOM describes the pushed image and not the local build.
+      - name: Generate image SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          IMAGE: ${{ needs.versioning.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if trivy image \
+              --image-src remote \
+              --platform linux/amd64 \
+              --scanners vuln \
+              --format spdx-json \
+              --output sbom.spdx.json \
+              "${IMAGE}@${DIGEST}"; then
+              break
+            fi
+            echo "SBOM generation failed (attempt $attempt)" >&2
+            sleep 10
+          done
+          # An SBOM without the OS or the Java packages would be worse than none.
+          for type in apk maven; do
+            jq -e --arg p "pkg:$type/" 'any(.packages[].externalRefs[]?.referenceLocator; startswith($p))' sbom.spdx.json >/dev/null \
+              || { echo "::error::SBOM lists no $type packages"; exit 1; }
+          done
+      - name: Attest image SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ needs.versioning.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          # Stored next to the image, so it travels with copies to other registries.
+          push-to-registry: true
+      - name: Upload image SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ github.run_id }}
+          path: sbom.spdx.json
       - name: Prepare attestation release asset
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

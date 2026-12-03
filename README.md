@@ -339,6 +339,38 @@ gh attestation verify oci://ghcr.io/wenisch-tech/smtp2x@sha256:<digest> \
   --repo wenisch-tech/SMTP2X
 ```
 
+The image also has a signed software bill of materials (SBOM, SPDX 2.3) listing the operating system and Java packages of the `linux/amd64` image. This verifies it and saves it as a file:
+
+```bash
+gh attestation verify oci://ghcr.io/wenisch-tech/smtp2x@sha256:<digest> \
+  --repo wenisch-tech/SMTP2X \
+  --predicate-type https://spdx.dev/Document/v2.3 \
+  --format json --jq '.[0].verificationResult.statement.predicate' > sbom.spdx.json
+```
+
+### Image metadata
+
+The image carries [OCI labels and annotations](https://github.com/opencontainers/image-spec/blob/main/annotations.md): title, description, version, source commit, license, documentation, and the base image it was built on. Read the labels with:
+
+```bash
+docker pull ghcr.io/wenisch-tech/smtp2x:latest
+docker image inspect ghcr.io/wenisch-tech/smtp2x:latest --format '{{json .Config.Labels}}'
+```
+
+Labels are only claims: anyone can build an image with the same ones. To confirm that an image was built by this project, verify its signature and attestations.
+
+### Copying to another registry
+
+The signature, provenance, and SBOM are stored next to the image as OCI referrers. A plain `docker pull` and `docker push` leaves them behind, so copy the image with [ORAS](https://oras.land/) instead:
+
+```bash
+oras cp -r ghcr.io/wenisch-tech/smtp2x:latest registry.example.com/tools/smtp2x:latest
+```
+
+To check the provenance of the copy against what was copied with it, add `--bundle-from-oci` to `gh attestation verify`.
+
+### Helm chart and JAR
+
 Download `smtp2x-<version>.tgz` and its matching `.cosign.bundle` from the GitHub release, then verify the packaged Helm chart:
 
 ```bash
