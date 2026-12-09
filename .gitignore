@@ -6,3 +6,4 @@ data/
 -ada/*
 playwright-report/
 test-results/
+.vscode/settings.json
