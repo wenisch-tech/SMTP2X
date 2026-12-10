@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.3 - 2026-12-10
+
+### [0.6.3](https://github.com/wenisch-tech/SMTP2X/compare/v0.6.2...v0.6.3) (2026-12-10)
+
+
+
+Docker image: `ghcr.io/wenisch-tech/smtp2x:0.6.3`
+
+
 ## v0.6.2 - 2026-12-09
 
 ### [0.6.2](https://github.com/wenisch-tech/SMTP2X/compare/v0.6.1...v0.6.2) (2026-12-09)
